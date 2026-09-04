@@ -64,6 +64,26 @@ struct AboutView: View {
                     }
                 }
             }
+
+                // ⚠️ WHICH BUILD IS THIS? — added 2026-09-04, a diagnostic, not decoration.
+                // Every build of this app called itself "1.0 (1)", so a working iPad and
+                // three broken iPhones could not be told apart. A full day went into
+                // guessing at a difference the app could have simply stated.
+                // Selectable on purpose — the point is reading it back to someone who
+                // cannot see the screen.
+                Section {
+                    LabeledContent("Version", value: Self.marketingVersion)
+                    LabeledContent("Build", value: Self.buildNumber)
+                    LabeledContent("Commit", value: BuildStamp.commit)
+                    LabeledContent("Built", value: BuildStamp.built)
+                } header: {
+                    Text("Build")
+                } footer: {
+                    Text("The build number counts commits, so it only ever goes up. It is the same number Xcode and App Store Connect show, and it points at the commit beside it.")
+                }
+                .textSelection(.enabled)
+                .font(.system(.footnote, design: .monospaced))
+
             .navigationTitle("About")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -72,6 +92,20 @@ struct AboutView: View {
                 }
             }
         }
+    }
+
+    /// The marketing version — `1.0`. What a customer would call the release.
+    static var marketingVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    }
+
+    /// The build number — the repository's commit count.
+    ///
+    /// ⚠️ THE SAME STRING XCODE AND APP STORE CONNECT SHOW, on purpose. It counts
+    /// commits, so it only ever goes up — which is what App Store Connect requires
+    /// of every upload, and what a hash could never promise.
+    static var buildNumber: String {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
     }
 }
 

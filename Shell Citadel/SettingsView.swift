@@ -21,6 +21,9 @@ struct SettingsView: View {
     var onSave: (() -> Void)? = nil
     var onCancel: (() -> Void)? = nil
 
+    /// What the Port field is currently showing. See the note at the Port field.
+    @State private var portText = "22"
+
     @Environment(\.dismiss) private var dismiss
 
     /// SSH user names cannot contain a space. Michael's saved Mac held his macOS *full*
@@ -45,10 +48,29 @@ struct SettingsView: View {
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
                     }
+                    // ⚠️ PLAIN TEXT, NOT A FORMATTED VALUE. 2026-09-04.
+                    //
+                    // This was TextField(value: $profile.port, format: .number). A
+                    // formatter-bound field validates on every keystroke, so clearing it
+                    // to type a new port leaves it momentarily empty — which is not a
+                    // number — and the binding puts the old value straight back. From the
+                    // outside the field simply refuses to change. Michael: "Port 22 doesnt
+                    // let you tap it, it wont let you change from 22."
+                    //
+                    // Backing it with a String lets the field hold what is being typed,
+                    // and the number is written back only when it parses in range.
                     LabeledContent("Port") {
-                        TextField("22", value: $profile.port, format: .number.grouping(.never))
+                        TextField("22", text: $portText)
                             .multilineTextAlignment(.trailing)
                             .keyboardType(.numberPad)
+                            .onAppear { portText = String(profile.port) }
+                            .onChange(of: portText) { _, new in
+                                let digits = new.filter(\.isNumber)
+                                if digits != new { portText = digits }
+                                if let n = Int(digits), (1...65535).contains(n) {
+                                    profile.port = n
+                                }
+                            }
                     }
                 } header: {
                     Text("The machine")
@@ -61,17 +83,29 @@ struct SettingsView: View {
                     // Passwords app. Michael's point, and a better answer than syncing
                     // anything ourselves: the credential is already saved on his
                     // devices, so the OS can fill it and this app stores nothing new.
+                    // ⚠️ DO NOT PUT .textContentType BACK ON THESE TWO. 2026-09-04.
+                    //
+                    // .textContentType(.username) beside .textContentType(.password)
+                    // makes iOS treat this pair as a login form and drive AutoFill.
+                    // AutoFill takes the field over: the caret appears for a moment and
+                    // is then taken away, and no typing lands. Michael, on the user name
+                    // field: "i tab the box to type my name it has a cursor once and then
+                    // it dissapears." The Address field above has no content type and has
+                    // always typed fine — that contrast is what identified this.
+                    //
+                    // It went in on 2026-08-22 ("Let iOS fill the password — it is
+                    // already saved"), which is why THREE rollbacks did not clear it:
+                    // Sep 2, Aug 31 and the running iPhone builds all postdate the cause.
+                    // The convenience cost him the ability to sign in at all.
                     LabeledContent("User name") {
                         TextField("your macOS account", text: $profile.username)
                             .multilineTextAlignment(.trailing)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .textContentType(.username)
                     }
                     LabeledContent("Password") {
                         SecureField("required", text: $password)
                             .multilineTextAlignment(.trailing)
-                            .textContentType(.password)
                     }
                     if usernameLooksWrong {
                         Label(

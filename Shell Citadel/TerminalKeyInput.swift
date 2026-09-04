@@ -50,7 +50,19 @@ struct TerminalKeyInput: UIViewRepresentable {
         //
         // The question that actually distinguishes the two states is whether anything
         // is presented on top, which is exactly what presentedViewController answers.
-        let covered = v.window?.rootViewController?.presentedViewController != nil
+        // ⚠️ ASK THIS VIEW'S OWN CONTROLLER, NOT THE ROOT'S. 2026-09-04.
+        //
+        // The first version of this guard read
+        // `window?.rootViewController?.presentedViewController != nil`, which is true
+        // whenever ANYTHING is presented anywhere — including the terminal itself when
+        // it is presented over the connection library. So in that arrangement the
+        // catcher could never take the keyboard and there was no typing at all.
+        // Michael: "the keyboard does not work."
+        //
+        // What matters is whether something is presented over THIS view's controller.
+        // Walking the responder chain finds it without the view needing to know where
+        // it was put.
+        let covered = v.owningViewController?.presentedViewController != nil
         if isFocused, !covered, !v.isFirstResponder { v.becomeFirstResponder() }
         // Giving it UP stays unconditional — releasing the keyboard is never the thing
         // that steals from someone else.
@@ -158,5 +170,20 @@ struct TerminalKeyInput: UIViewRepresentable {
                   letter.value >= 64, letter.value <= 95 else { return }
             onBytes?(String(UnicodeScalar(UInt8(letter.value - 64))))
         }
+    }
+}
+
+private extension UIView {
+    /// The view controller this view actually lives in, found by walking the responder
+    /// chain. Needed because a view cannot assume it is in the root controller — the
+    /// terminal may itself be presented — and asking the wrong controller turns a guard
+    /// into a permanent block.
+    var owningViewController: UIViewController? {
+        var r: UIResponder? = self
+        while let next = r?.next {
+            if let vc = next as? UIViewController { return vc }
+            r = next
+        }
+        return nil
     }
 }

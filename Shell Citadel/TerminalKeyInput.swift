@@ -31,7 +31,29 @@ struct TerminalKeyInput: UIViewRepresentable {
 
     func updateUIView(_ v: KeyCatcher, context: Context) {
         v.onBytes = onBytes
-        if isFocused, !v.isFirstResponder { v.becomeFirstResponder() }
+        // ⛔ NEVER TAKE THE KEYBOARD WHILE SOMETHING IS PRESENTED OVER THE TERMINAL.
+        //
+        // This view draws nothing. It exists to hold first responder so the terminal
+        // types like a terminal. It ran on EVERY redraw, and the WaitingIndicator
+        // ticks twice a second, so while the Connection settings sheet was open this
+        // invisible catcher — sitting in the terminal BEHIND the sheet — took the
+        // keyboard straight back off whatever field he had just tapped, about twice a
+        // second. Michael: "i tab the box to type my name it has a cursor once and then
+        // it dissapears."
+        //
+        // ⚠️ THE OBVIOUS GUARD DOES NOT WORK, AND THAT COST THREE ROLLBACKS.
+        // The 2026-09-03 attempt tested `window?.isKeyWindow`. A UIKit sheet is
+        // presented INSIDE the same window, so isKeyWindow stays true with the sheet
+        // up and the guard let every theft through. The caret still died, the cause
+        // looked untouched, and I went looking for it in older and older builds — it
+        // was never in any of them.
+        //
+        // The question that actually distinguishes the two states is whether anything
+        // is presented on top, which is exactly what presentedViewController answers.
+        let covered = v.window?.rootViewController?.presentedViewController != nil
+        if isFocused, !covered, !v.isFirstResponder { v.becomeFirstResponder() }
+        // Giving it UP stays unconditional — releasing the keyboard is never the thing
+        // that steals from someone else.
         if !isFocused, v.isFirstResponder { v.resignFirstResponder() }
     }
 

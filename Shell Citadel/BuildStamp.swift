@@ -25,13 +25,13 @@
 
 enum BuildStamp {
     /// Short SHA of HEAD when this build was stamped. "+" suffix = uncommitted changes.
-    static let commit = "897781e+"
+    static let commit = "6e86140+"
 
     /// Branch HEAD was on when this build was stamped.
     static let branch = "rollback-0831"
 
     /// Local time the stamp was generated — effectively the build time.
-    static let built = "2026-09-04 06:21"
+    static let built = "2026-09-04 06:27"
 
     /// One line for a cramped display: `b958b3d · 09-04 05:40`.
     static var short: String { "\(commit) · \(built)" }

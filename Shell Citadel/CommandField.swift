@@ -101,6 +101,12 @@ struct CommandField: UIViewRepresentable {
         guard field.isEnabled else { return }
         DispatchQueue.main.async {
             guard field.window != nil, !field.isFirstResponder else { return }
+            // ⛔ SAME RULE AS TerminalKeyInput: not while a sheet is over us.
+            // The composer sits in the terminal behind Connection settings, and taking
+            // the caret from here is indistinguishable, from his side, from the field
+            // refusing to work. Testing isKeyWindow does NOT do this — a sheet lives in
+            // the same window — which is why the 2026-09-03 guard failed.
+            guard field.window?.rootViewController?.presentedViewController == nil else { return }
             field.becomeFirstResponder()
         }
         coordinator.lastFocusRequest = focusRequest
